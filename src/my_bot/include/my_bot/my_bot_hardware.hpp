@@ -9,6 +9,7 @@
 #include "hardware_interface/hardware_info.hpp"
 #include "hardware_interface/system_interface.hpp"
 #include "hardware_interface/types/hardware_interface_return_values.hpp"
+#include "rclcpp/clock.hpp"
 #include "rclcpp/macros.hpp"
 #include "rclcpp_lifecycle/state.hpp"
 
@@ -52,6 +53,8 @@ private:
   Config cfg_;
   Wheel wheel_l_;
   Wheel wheel_r_;
+  bool first_read_ = true;
+  rclcpp::Clock steady_clock_{RCL_STEADY_TIME};
 };
 }  // namespace my_bot
 

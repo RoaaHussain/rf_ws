@@ -4,6 +4,7 @@
 #include <sstream>
 #include <libserial/SerialPort.h>
 #include <iostream>
+#include <exception>
 #include <thread>
 #include <chrono>
 
@@ -41,6 +42,8 @@ public:
 
   std::string send_msg(const std::string & msg_to_send, bool print_output = false)
   {
+    if (!connected()) { return ""; }
+
     serial_conn_.FlushIOBuffers();
     serial_conn_.Write(msg_to_send);
 
@@ -51,7 +54,13 @@ public:
     }
     catch (const LibSerial::ReadTimeout &)
     {
-      std::cerr << "The ReadByte() call has timed out." << std::endl;
+      std::cerr << "Serial ReadLine() timed out." << std::endl;
+      return "";
+    }
+    catch (const std::exception & e)
+    {
+      std::cerr << "Serial ReadLine() error: " << e.what() << std::endl;
+      return "";
     }
 
     if (print_output) { std::cout << "Sent: " << msg_to_send << " Recv: " << response << std::endl; }
@@ -60,13 +69,21 @@ public:
 
   void send_empty_msg() { send_msg("\r"); }
 
-  void read_encoder_values(int & val_1, int & val_2)
+  void reset_encoders() { send_msg("r\r"); }
+
+  bool read_encoder_values(int & val_1, int & val_2)
   {
     std::string response = send_msg("e\r");
-    std::string delimiter = " ";
-    size_t del_pos = response.find(delimiter);
-    val_1 = std::atoi(response.substr(0, del_pos).c_str());
-    val_2 = std::atoi(response.substr(del_pos + delimiter.length()).c_str());
+    if (response.empty()) { return false; }
+
+    std::istringstream iss(response);
+    int v1 = 0;
+    int v2 = 0;
+    if (!(iss >> v1 >> v2)) { return false; }
+
+    val_1 = v1;
+    val_2 = v2;
+    return true;
   }
 
   void set_motor_values(int val_1, int val_2)

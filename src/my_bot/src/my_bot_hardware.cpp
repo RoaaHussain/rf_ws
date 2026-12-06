@@ -1,3 +1,6 @@
+#include <cmath>
+#include <exception>
+
 #include "my_bot/my_bot_hardware.hpp"
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -79,9 +82,19 @@ std::vector<hardware_interface::CommandInterface> MyBotHardware::export_command_
 
 hardware_interface::CallbackReturn MyBotHardware::on_configure(const rclcpp_lifecycle::State &)
 {
-  RCLCPP_INFO(rclcpp::get_logger("MyBotHardware"), "Configuring...");
+  RCLCPP_INFO(rclcpp::get_logger("MyBotHardware"), "Configuring serial '%s'...", cfg_.device.c_str());
   if (comms_.connected()) { comms_.disconnect(); }
-  comms_.connect(cfg_.device, cfg_.baud_rate, cfg_.timeout_ms);
+  try
+  {
+    comms_.connect(cfg_.device, cfg_.baud_rate, cfg_.timeout_ms);
+  }
+  catch (const std::exception & e)
+  {
+    RCLCPP_ERROR(
+      rclcpp::get_logger("MyBotHardware"),
+      "Failed to connect to serial device '%s': %s", cfg_.device.c_str(), e.what());
+    return hardware_interface::CallbackReturn::ERROR;
+  }
   RCLCPP_INFO(rclcpp::get_logger("MyBotHardware"), "Configured.");
   return hardware_interface::CallbackReturn::SUCCESS;
 }
@@ -96,12 +109,20 @@ hardware_interface::CallbackReturn MyBotHardware::on_activate(const rclcpp_lifec
 {
   RCLCPP_INFO(rclcpp::get_logger("MyBotHardware"), "Activating...");
   if (!comms_.connected()) { return hardware_interface::CallbackReturn::ERROR; }
+  first_read_ = true;
+  wheel_l_.cmd = 0.0;
+  wheel_r_.cmd = 0.0;
+  comms_.set_motor_values(0, 0);
   if (cfg_.pid_p > 0) { comms_.set_pid_values(cfg_.pid_p, cfg_.pid_d, cfg_.pid_i, cfg_.pid_o); }
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
 hardware_interface::CallbackReturn MyBotHardware::on_deactivate(const rclcpp_lifecycle::State &)
 {
+  RCLCPP_INFO(rclcpp::get_logger("MyBotHardware"), "Deactivating and stopping motors...");
+  wheel_l_.cmd = 0.0;
+  wheel_r_.cmd = 0.0;
+  if (comms_.connected()) { comms_.set_motor_values(0, 0); }
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
@@ -110,8 +131,26 @@ hardware_interface::return_type MyBotHardware::read(
 {
   if (!comms_.connected()) { return hardware_interface::return_type::ERROR; }
 
-  comms_.read_encoder_values(wheel_l_.enc, wheel_r_.enc);
+  if (!comms_.read_encoder_values(wheel_l_.enc, wheel_r_.enc))
+  {
+    RCLCPP_WARN_THROTTLE(
+      rclcpp::get_logger("MyBotHardware"), steady_clock_, 2000,
+      "Invalid or timed-out encoder reply; keeping last wheel position.");
+    wheel_l_.vel = 0.0;
+    wheel_r_.vel = 0.0;
+    return hardware_interface::return_type::OK;
+  }
+
   double dt = period.seconds();
+  if (first_read_ || dt <= 1e-6)
+  {
+    wheel_l_.pos = wheel_l_.calc_enc_angle();
+    wheel_r_.pos = wheel_r_.calc_enc_angle();
+    wheel_l_.vel = 0.0;
+    wheel_r_.vel = 0.0;
+    first_read_ = false;
+    return hardware_interface::return_type::OK;
+  }
 
   double pos_prev = wheel_l_.pos;
   wheel_l_.pos = wheel_l_.calc_enc_angle();
@@ -129,15 +168,16 @@ hardware_interface::return_type MyBotHardware::write(
 {
   if (!comms_.connected()) { return hardware_interface::return_type::ERROR; }
 
-  int l_counts_per_loop = wheel_l_.cmd / wheel_l_.rads_per_count / cfg_.loop_rate;
-  int r_counts_per_loop = wheel_r_.cmd / wheel_r_.rads_per_count / cfg_.loop_rate;
+  int l_counts_per_loop = static_cast<int>(
+    std::lround(wheel_l_.cmd / wheel_l_.rads_per_count / cfg_.loop_rate));
+  int r_counts_per_loop = static_cast<int>(
+    std::lround(wheel_r_.cmd / wheel_r_.rads_per_count / cfg_.loop_rate));
   comms_.set_motor_values(l_counts_per_loop, r_counts_per_loop);
 
   return hardware_interface::return_type::OK;
-
-  
-}  // namespace my_bot
 }
+
+}  // namespace my_bot
 
 
 #include "pluginlib/class_list_macros.hpp"
