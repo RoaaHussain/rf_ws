@@ -33,6 +33,7 @@ camera:
     # --- Depth Post-Processing Filter Chain (runs in C++ inside realsense2_camera_node) ---
     # 1) Decimation: downsamples 640x480 -> 320x240 (4x lower Jetson CPU & pointcloud load)
     decimation_filter.enable: true
+    disparity_to_depth.enable: true
     decimation_filter.filter_magnitude: 2         # Tunable: 2..8
 
     # 2) Disparity Transform: converts depth -> disparity before smoothing, then back to depth
