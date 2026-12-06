@@ -14,6 +14,8 @@ def launch_setup(context, *args, **kwargs):
     use_ros2_control = LaunchConfiguration('use_ros2_control')
     use_jsp_gui = LaunchConfiguration('use_jsp_gui')
     sim_mode = LaunchConfiguration('sim_mode')
+    use_lidar = LaunchConfiguration('use_lidar')
+    use_realsense = LaunchConfiguration('use_realsense')
 
     pkg_path = get_package_share_directory('my_bot')
     xacro_file = os.path.join(pkg_path, 'description', 'robot.urdf.xacro')
@@ -23,6 +25,8 @@ def launch_setup(context, *args, **kwargs):
             'xacro ', xacro_file,
             ' use_ros2_control:=', use_ros2_control,
             ' sim_mode:=', sim_mode,
+            ' use_lidar:=', use_lidar,
+            ' use_realsense:=', use_realsense,
         ]),
         value_type=str,
     )
@@ -54,7 +58,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'use_sim_time',
-            default_value='true',
+            default_value='false',
             description='Use simulation (Gazebo) clock if true'),
         DeclareLaunchArgument(
             'use_ros2_control',
@@ -65,6 +69,14 @@ def generate_launch_description():
             default_value='false',
             description='Use Gazebo ros2_control plugin if true, '
                         'real hardware plugin if false'),
+        DeclareLaunchArgument(
+            'use_lidar',
+            default_value='true',
+            description='Include RPLIDAR link and Gazebo sensor in URDF'),
+        DeclareLaunchArgument(
+            'use_realsense',
+            default_value='false',
+            description='Include RealSense D455 link and Gazebo sensor in URDF'),
         DeclareLaunchArgument(
             'use_jsp_gui',
             default_value='false',

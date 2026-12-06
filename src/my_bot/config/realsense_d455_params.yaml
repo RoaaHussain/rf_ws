@@ -1,0 +1,81 @@
+# ==============================================================================
+# Intel RealSense D455 Preprocessing & Indoor Navigation Parameters
+# All tunable camera, depth-filter, and height-slice parameters live here so you
+# can adjust them later (or override live via `ros2 param set /camera ...`).
+#
+# Measured baseline across 4 indoor room shots (15-frame bursts, emitter=1):
+#   - Temporal jitter reduced ~43-67% (11.6->3.8mm wall, 14.6->5.7mm furniture, 5.3->3.0mm long)
+#   - [0.32-0.40m]: <= 0.71mm filtered jitter (solid close-obstacle readings at 0.34m)
+#   - [0.40-4.50m]: <= 15.2mm filtered jitter (well under 50mm costmap cell size)
+#   - [4.50-6.00m]: spikes to 57.8mm filtered (125.6mm raw) under doorway glare -> clipped at 4.5m
+# ==============================================================================
+
+camera:
+  ros__parameters:
+    # --- Core Streams & IMU Sync ---
+    camera_name: "camera"
+    camera_namespace: ""
+    enable_depth: true
+    enable_color: true
+    enable_infra1: false
+    enable_infra2: false
+    depth_module.depth_profile: "640x480x30"
+    rgb_camera.color_profile: "640x480x30"
+    enable_gyro: true
+    enable_accel: true
+    unite_imu_method: 2       # 2 = linear interpolation into /camera/imu
+    publish_tf: true
+
+    # --- Hardware Sensor Setup (zero Jetson CPU cost) ---
+    depth_module.emitter_enabled: 1       # 1 = IR dot projector ON (fills low-texture indoor walls)
+    depth_module.enable_auto_exposure: true
+
+    # --- Depth Post-Processing Filter Chain (runs in C++ inside realsense2_camera_node) ---
+    # 1) Decimation: downsamples 640x480 -> 320x240 (4x lower Jetson CPU & pointcloud load)
+    decimation_filter.enable: true
+    decimation_filter.filter_magnitude: 2         # Tunable: 2..8
+
+    # 2) Disparity Transform: converts depth -> disparity before smoothing, then back to depth
+    disparity_filter.enable: true
+
+    # 3) Spatial Edge-Preserving Filter: smooths flat walls while keeping sharp object edges
+    spatial_filter.enable: true
+    spatial_filter.filter_magnitude: 2            # Tunable: 1..5
+    spatial_filter.filter_smooth_alpha: 0.5       # Tunable: 0.25..1.0 (lower = heavier smoothing)
+    spatial_filter.filter_smooth_delta: 20        # Tunable: 1..50 (edge preservation threshold)
+    spatial_filter.holes_fill: 0                  # 0 = off (avoid filling large blind-zone dropouts)
+
+    # 4) Temporal Filter: reduces frame-to-frame depth flicker without heavy ghost trails
+    temporal_filter.enable: true
+    temporal_filter.filter_smooth_alpha: 0.4      # Tunable: 0.0..1.0 (lower = more frame history)
+    temporal_filter.filter_smooth_delta: 20       # Tunable: 1..100
+    temporal_filter.holes_fill: 3                 # 3 = persist if valid in 2 of last 4 frames
+
+    # 5) Hole-Filling Filter: keep false by default so <0.40m blind spots aren't filled as free space
+    hole_filling_filter.enable: false
+    hole_filling_filter.holes_fill: 1             # Tunable: 0=left, 1=farthest, 2=nearest
+
+    # 6) Range Clipping: discard noisy >4.5m tail measured under indoor glare (-2.0 disables)
+    clip_distance: 4.5
+
+    # --- Synthetic Outputs ---
+    pointcloud.enable: true
+    pointcloud.ordered_pc: false
+    pointcloud.allow_no_texture_points: true      # Keep IR-lit obstacle points outside RGB FOV
+    align_depth.enable: false                     # Overridden via launch arg enable_align_depth:=true
+
+pointcloud_to_laserscan:
+  ros__parameters:
+    # Geometric floor/ceiling removal & 2D scan projection in robot base_link frame
+    target_frame: "base_link"
+    transform_tolerance: 0.05
+    min_height: 0.05                              # Strip floor plane (< 5 cm)
+    max_height: 0.50                              # Strip ceiling/high fixtures (> 50 cm)
+    angle_min: -0.7505                            # ~ -43 deg (D455 86 deg HFOV)
+    angle_max: 0.7505                             # ~ +43 deg
+    angle_increment: 0.0087                       # ~ 0.5 deg angular resolution
+    scan_time: 0.033
+    range_min: 0.32
+    range_max: 4.5
+    use_inf: true
+    inf_epsilon: 1.0

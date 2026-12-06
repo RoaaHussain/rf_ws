@@ -1,0 +1,140 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:include filename="inertial_macros.xacro"/>
+
+    <!-- Mounting offset relative to chassis center (adjust to match physical mount).
+         Recessed slightly behind the 0.155 m front edge (x=0.10) to reduce the
+         D455 ~0.40 m minimum-range blind zone in front of the bumper, with a
+         ~5 deg downward pitch (0.0873 rad) to observe low floor obstacles. -->
+    <xacro:property name="d455_offset_x" value="0.10"/>
+    <xacro:property name="d455_offset_y" value="0.0"/>
+    <xacro:property name="d455_offset_z" value="0.12"/>
+    <xacro:property name="d455_pitch" value="0.0873"/>
+
+    <material name="realsense_aluminum">
+        <color rgba="0.75 0.77 0.80 1.0"/>
+    </material>
+
+    <joint name="camera_bottom_screw_joint" type="fixed">
+        <parent link="chassis"/>
+        <child link="camera_bottom_screw_frame"/>
+        <origin xyz="${d455_offset_x} ${d455_offset_y} ${d455_offset_z}" rpy="0.0 ${d455_pitch} 0.0"/>
+    </joint>
+
+    <link name="camera_bottom_screw_frame"/>
+
+    <joint name="camera_link_joint" type="fixed">
+        <parent link="camera_bottom_screw_frame"/>
+        <child link="camera_link"/>
+        <!-- D455 optical/link origin sits ~14.5 mm forward and ~13 mm above tripod mount -->
+        <origin xyz="0.0145 0.0 0.013" rpy="0.0 0.0 0.0"/>
+    </joint>
+
+    <link name="camera_link">
+        <visual>
+            <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+            <geometry>
+                <!-- Intel RealSense D455 physical dimensions: 29mm D x 124mm W x 26mm H -->
+                <box size="0.029 0.124 0.026"/>
+            </geometry>
+            <material name="realsense_aluminum"/>
+        </visual>
+        <collision>
+            <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+            <geometry>
+                <box size="0.029 0.124 0.026"/>
+            </geometry>
+        </collision>
+        <xacro:inertial_box mass="0.389" x="0.029" y="0.124" z="0.026">
+            <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+        </xacro:inertial_box>
+    </link>
+
+    <!-- IMPORTANT TF RULE:
+         On real hardware (sim_mode == false), realsense2_camera (publish_tf:=true)
+         publishes factory-calibrated child frames (camera_depth_frame, camera_color_frame,
+         camera_imu_optical_frame, etc.) from camera_link. Define them here ONLY in Gazebo
+         simulation so real TF never collides. -->
+    <xacro:if value="$(arg sim_mode)">
+        <joint name="camera_depth_joint" type="fixed">
+            <parent link="camera_link"/>
+            <child link="camera_depth_frame"/>
+            <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+        </joint>
+
+        <link name="camera_depth_frame"/>
+
+        <joint name="camera_depth_optical_joint" type="fixed">
+            <parent link="camera_depth_frame"/>
+            <child link="camera_depth_optical_frame"/>
+            <origin xyz="0.0 0.0 0.0" rpy="-1.5707963 0.0 -1.5707963"/>
+        </joint>
+
+        <link name="camera_depth_optical_frame"/>
+
+        <joint name="camera_color_joint" type="fixed">
+            <parent link="camera_link"/>
+            <child link="camera_color_frame"/>
+            <origin xyz="0.0 -0.059 0.0" rpy="0.0 0.0 0.0"/>
+        </joint>
+
+        <link name="camera_color_frame"/>
+
+        <joint name="camera_color_optical_joint" type="fixed">
+            <parent link="camera_color_frame"/>
+            <child link="camera_color_optical_frame"/>
+            <origin xyz="0.0 0.0 0.0" rpy="-1.5707963 0.0 -1.5707963"/>
+        </joint>
+
+        <link name="camera_color_optical_frame"/>
+
+        <joint name="camera_imu_optical_joint" type="fixed">
+            <parent link="camera_link"/>
+            <child link="camera_imu_optical_frame"/>
+            <origin xyz="0.0 0.0 0.0" rpy="-1.5707963 0.0 -1.5707963"/>
+        </joint>
+
+        <link name="camera_imu_optical_frame"/>
+
+        <gazebo reference="camera_link">
+            <material>Gazebo/Grey</material>
+
+            <sensor name="realsense_d455" type="rgbd_camera">
+                <pose>0 0 0 0 0 0</pose>
+                <always_on>true</always_on>
+                <update_rate>30</update_rate>
+                <visualize>true</visualize>
+                <topic>camera</topic>
+                <gz_frame_id>camera_depth_optical_frame</gz_frame_id>
+                <camera>
+                    <!-- D455 ~86 deg horizontal FOV -->
+                    <horizontal_fov>1.50098</horizontal_fov>
+                    <image>
+                        <width>640</width>
+                        <height>480</height>
+                        <format>R8G8B8</format>
+                    </image>
+                    <clip>
+                        <near>0.35</near>
+                        <far>6.0</far>
+                    </clip>
+                    <depth_camera>
+                        <clip>
+                            <near>0.40</near>
+                            <far>5.0</far>
+                        </clip>
+                    </depth_camera>
+                </camera>
+            </sensor>
+
+            <sensor name="realsense_d455_imu" type="imu">
+                <always_on>true</always_on>
+                <update_rate>200</update_rate>
+                <topic>camera/imu</topic>
+                <gz_frame_id>camera_imu_optical_frame</gz_frame_id>
+            </sensor>
+        </gazebo>
+    </xacro:if>
+
+</robot>
