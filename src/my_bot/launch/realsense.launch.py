@@ -17,6 +17,9 @@ def launch_setup(context, *args, **kwargs):
     camera_overrides = {
         'align_depth.enable': enable_align_depth,
     }
+    if enable_align_depth:
+        # realsense2_camera drops /camera/aligned_depth_to_color/image_raw frames when disparity_filter is enabled
+        camera_overrides['disparity_filter.enable'] = False
     if enable_infra_stereo:
         # Isaac ROS ESS stereo network requires clean Left/Right IR frames without IR laser dots
         camera_overrides.update({

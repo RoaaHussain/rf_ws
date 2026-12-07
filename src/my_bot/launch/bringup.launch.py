@@ -2,8 +2,9 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
@@ -11,6 +12,8 @@ def generate_launch_description():
     my_bot = get_package_share_directory('my_bot')
     slam = get_package_share_directory('slam_toolbox')
     nav2 = get_package_share_directory('nav2_bringup')
+    use_realsense = LaunchConfiguration('use_realsense')
+    use_realsense_scan = LaunchConfiguration('use_realsense_scan')
 
     def include(path, args=None):
         return IncludeLaunchDescription(
@@ -19,10 +22,24 @@ def generate_launch_description():
         )
 
     # 1) Robot: robot_state_publisher + ros2_control + diff_cont (t = 0 s)
-    robot = include(os.path.join(my_bot, 'launch', 'launch_robot.launch.py'))
+    robot = include(
+        os.path.join(my_bot, 'launch', 'launch_robot.launch.py'),
+        {'use_realsense': use_realsense},
+    )
 
-    # 2) Phone remote: rosbridge (port 9090) + web page server (t = 0 s)
+    # 2) Phone remote: rosbridge (port 9090) + web page server (8000) + web_video_server (8080) + YOLO26 (t = 0 s)
     phone = include(os.path.join(my_bot, 'launch', 'phone_remote.launch.py'))
+
+    # 2b) RealSense D455: Color + Depth + Aligned Depth (t = 5 s, after rsp/controller_manager)
+    realsense = TimerAction(period=5.0, actions=[
+        include(
+            os.path.join(my_bot, 'launch', 'realsense.launch.py'),
+            {
+                'enable_align_depth': 'true',
+                'enable_laserscan': use_realsense_scan,
+            },
+        ),
+    ])
 
     # 3) LiDAR (t = 4 s, after ros2_control is up)
     lidar = TimerAction(period=20.0, actions=[
@@ -66,4 +83,20 @@ def generate_launch_description():
         ),
     ])
 
-    return LaunchDescription([robot, phone, lidar, mux, slam_launch, nav2_launch])
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'use_realsense',
+            default_value='true',
+            description='Include RealSense D455 link in robot URDF'),
+        DeclareLaunchArgument(
+            'use_realsense_scan',
+            default_value='false',
+            description='Publish 2D /scan from D455 pointcloud (keep false when RPLIDAR is active)'),
+        robot,
+        phone,
+        realsense,
+        lidar,
+        mux,
+        slam_launch,
+        nav2_launch,
+    ])

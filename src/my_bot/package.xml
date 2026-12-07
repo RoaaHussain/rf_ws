@@ -16,6 +16,10 @@
   <exec_depend>ros_gz_bridge</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rosbridge_server</exec_depend>
+  <exec_depend>web_video_server</exec_depend>
+  <exec_depend>realsense2_camera</exec_depend>
+  <exec_depend>rclpy</exec_depend>
 
   <depend>hardware_interface</depend>
   <depend>pluginlib</depend>

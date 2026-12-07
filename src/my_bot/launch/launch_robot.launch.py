@@ -3,15 +3,16 @@ import os
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, TimerAction, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction, RegisterEventHandler
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command
+from launch.substitutions import Command, LaunchConfiguration
 from launch.event_handlers import OnProcessStart
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
     package_name = 'my_bot'
+    use_realsense = LaunchConfiguration('use_realsense')
 
     # Robot State Publisher — this is the REAL robot, so:
     #   - use_sim_time must be false
@@ -29,6 +30,7 @@ def generate_launch_description():
         launch_arguments={
             'use_sim_time': 'false',
             'use_jsp_gui': 'false',
+            'use_realsense': use_realsense,
         }.items()
     )
 
@@ -84,6 +86,10 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'use_realsense',
+            default_value='false',
+            description='Include RealSense D455 link in URDF'),
         rsp,
         delayed_controller_manager,
         delayed_diff_drive_spawner,

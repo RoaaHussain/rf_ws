@@ -33,6 +33,14 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+# Install YOLO26 live detection stream & TensorRT model preparation scripts
+install(
+  PROGRAMS
+    scripts/d455_object_detection.py
+    scripts/prepare_ai_models.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 # No need for the second worlds install (the one above already covers it)
 # install(DIRECTORY worlds/ DESTINATION share/${PROJECT_NAME}/worlds)
 
