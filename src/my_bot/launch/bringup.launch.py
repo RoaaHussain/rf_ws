@@ -61,7 +61,19 @@ def generate_launch_description():
             ('cmd_vel_out', 'diff_cont/cmd_vel'),
         ],
     )
-    mux = TimerAction(period=25.0, actions=[twist_mux, twist_stamper])
+    safety_monitor = Node(
+        package='nav2_collision_monitor',
+        executable='collision_monitor',
+        name='safety_monitor',
+        parameters=[os.path.join(my_bot, 'config', 'safety_monitor.yaml')],
+    )
+    safety_lifecycle = Node(
+        package='nav2_lifecycle_manager',
+        executable='lifecycle_manager',
+        name='lifecycle_manager_safety',
+        parameters=[{'autostart': True, 'node_names': ['safety_monitor']}],
+    )
+    mux = TimerAction(period=25.0, actions=[twist_mux, twist_stamper, safety_monitor, safety_lifecycle])
 
     # 5) SLAM (t = 10 s, needs LiDAR and odometry)
     slam_launch = TimerAction(period=30.0, actions=[

@@ -1,0 +1,30 @@
+safety_monitor:
+  ros__parameters:
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "safety_test_in"
+    cmd_vel_out_topic: "safety_test_out"
+    state_topic: "safety_monitor_state"
+    enable_stamped_cmd_vel: false
+    transform_tolerance: 0.5
+    source_timeout: 2.0
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    polygons: ["SlowZone", "StopZone"]
+    SlowZone:
+      type: "polygon"
+      points: "[[0.60, 0.20], [0.60, -0.20], [0.10, -0.20], [0.10, 0.20]]"
+      action_type: "slowdown"
+      slowdown_ratio: 0.4
+      min_points: 4
+      visualize: true
+    StopZone:
+      type: "polygon"
+      points: "[[0.35, 0.20], [0.35, -0.20], [0.10, -0.20], [0.10, 0.20]]"
+      action_type: "stop"
+      min_points: 4
+      visualize: true
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan"
